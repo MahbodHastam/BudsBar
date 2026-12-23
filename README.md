@@ -17,6 +17,18 @@ later, and a flat look on macOS 14 and 15.
 
 ## Install
 
+### Homebrew
+
+```sh
+brew tap mahbodhastam/cmfbudsbar https://github.com/MahbodHastam/CMFBudsBar
+brew install --cask mahbodhastam/cmfbudsbar/cmf-buds-bar
+```
+
+Then open **CMF Buds Bar** from Applications and follow steps 3 and 4 below. Update with
+`brew upgrade --cask cmf-buds-bar`, remove with `brew uninstall --cask cmf-buds-bar`.
+
+### Download
+
 1. Download `CMF-Buds-Bar-<version>.zip` from the [latest release](../../releases/latest) and open it to unzip.
 2. Move **CMF Buds Bar** to your Applications folder and open it.
 3. macOS blocks it the first time, because the app is not notarized by Apple. If you trust this project, open
