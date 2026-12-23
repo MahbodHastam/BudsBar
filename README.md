@@ -49,8 +49,6 @@ shasum -a 256 -c CMF-Buds-Bar-*.zip.sha256
 Releases run on Apple silicon and Intel Macs with macOS 14 or later. The app has been tested on Apple silicon with
 macOS 27 only.
 
-Not covered: tap and hold gestures, the custom equalizer curve, Find My Buds, firmware updates.
-
 ## How it works
 
 The buds expose a Bluetooth RFCOMM service, `AEAC4A03-DFF5-498F-843A-34487CF133EB`, which the app finds through
