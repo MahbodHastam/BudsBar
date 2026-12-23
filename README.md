@@ -43,7 +43,7 @@ shasum -a 256 -c CMF-Buds-Bar-*.zip.sha256
 
 | Model | Status |
 |---|---|
-| CMF Buds 2 Plus (firmware 1.0.1.54) | Every setting written and read back. Pairing from the app is not tested yet |
+| CMF Buds 2 Plus (firmware 1.0.1.54) | Every setting written and read back. |
 | Other Nothing and CMF earbuds | Not supported. The app looks for the name "CMF Buds 2 Plus" |
 
 Releases run on Apple silicon and Intel Macs with macOS 14 or later. The app has been tested on Apple silicon with
