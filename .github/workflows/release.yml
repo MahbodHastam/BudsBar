@@ -1,0 +1,65 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, such as 1.2.3"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Read the version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          version="${INPUT_VERSION:-$GITHUB_REF_NAME}"
+          version="${version#v}"
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::'$version' is not a version like 1.2.3"
+            exit 1
+          fi
+          # A manual run must not attach a new build to a tag that points at an older commit.
+          if [ -n "$INPUT_VERSION" ] && git ls-remote --exit-code --tags origin "refs/tags/v$version" > /dev/null; then
+            echo "::error::Tag v$version already exists. Choose a new version."
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Test
+        run: ./scripts/test.sh
+
+      - name: Build and package
+        run: ./scripts/package.sh "$VERSION"
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # On a tag push the tag exists. On a manual run, --target makes GitHub create it.
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            source=(--verify-tag)
+          else
+            source=(--target "$GITHUB_SHA")
+          fi
+          gh release create "v$VERSION" \
+            "dist/CMF-Buds-Bar-$VERSION.zip" \
+            "dist/CMF-Buds-Bar-$VERSION.zip.sha256" \
+            --title "CMF Buds Bar $VERSION" \
+            --generate-notes \
+            "${source[@]}"
