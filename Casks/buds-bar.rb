@@ -1,7 +1,7 @@
 # Written by scripts/update-cask.sh when a version is released.
 cask "buds-bar" do
-  version "1.1.0"
-  sha256 "866e4ff802a673be54d6d9a60c23df4e04e42e7f36a5601c32b9b1888cca86fc"
+  version "1.1.1"
+  sha256 "667ae61a36a3b691e47290e805f512634c7fcd41a22d8329bb44cd1e57233030"
 
   url "https://github.com/MahbodHastam/BudsBar/releases/download/v#{version}/Buds-Bar-#{version}.zip"
   name "Buds Bar"
