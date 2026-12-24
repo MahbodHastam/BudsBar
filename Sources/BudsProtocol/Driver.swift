@@ -61,7 +61,7 @@ extension BudsDriver {
 }
 
 public enum Drivers {
-    public static let all: [any BudsDriver] = [CMFBuds2Plus()]
+    public static let all: [any BudsDriver] = [CMFBuds2Plus(), SoundcoreP40i()]
 
     /// The longest matching name wins, so "Buds 2" does not claim "Buds 2 Plus".
     public static func matching(bluetoothName: String?, in drivers: [any BudsDriver] = all) -> (any BudsDriver)? {
