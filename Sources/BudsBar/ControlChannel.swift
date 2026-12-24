@@ -14,6 +14,8 @@ final class ControlChannel: NSObject, IOBluetoothRFCOMMChannelDelegate {
     var onOpen: (() -> Void)?
     /// Handles received data and returns the reply IDs in it.
     var onReceive: (([UInt8]) -> [UInt16])?
+    /// What the buds last reported, which some drivers need to write a setting.
+    var currentState: () -> BudsState = { BudsState() }
     /// Called once, when the channel closes or cannot be opened.
     var onEnd: (() -> Void)?
 
@@ -63,7 +65,7 @@ final class ControlChannel: NSObject, IOBluetoothRFCOMMChannelDelegate {
 
     /// Reads a setting when nothing more urgent is waiting.
     func refresh(_ setting: Setting) {
-        guard isOpen, let replyID = driver.packet(for: .read(setting), sequence: 1)?.replyID,
+        guard isOpen, let replyID = driver.packet(for: .read(setting), sequence: 1, state: currentState())?.replyID,
               !queries.contains(where: { $0.replyID == replyID }) else { return }
         queries.append(Queued(request: .read(setting), replyID: replyID))
         sendNext()
@@ -72,7 +74,7 @@ final class ControlChannel: NSObject, IOBluetoothRFCOMMChannelDelegate {
     /// Sends a request that the user is waiting for. `onFinish` runs after the reply, or when it is overdue.
     func send(_ request: Request, onFinish: @escaping () -> Void) {
         guard isOpen else { return }
-        guard let replyID = driver.packet(for: request, sequence: 1)?.replyID else {
+        guard let replyID = driver.packet(for: request, sequence: 1, state: currentState())?.replyID else {
             onFinish()
             return
         }
@@ -86,8 +88,12 @@ final class ControlChannel: NSObject, IOBluetoothRFCOMMChannelDelegate {
         guard isOpen, pending == nil, !(changes.isEmpty && queries.isEmpty), let channel else { return }
         let next = changes.isEmpty ? queries.removeFirst() : changes.removeFirst()
         sequence = sequence % 250 + 1
-        // Requests without a packet are never queued.
-        guard let packet = driver.packet(for: next.request, sequence: sequence) else { return }
+        // Requests without a packet are not queued, but the state can change while one waits.
+        guard let packet = driver.packet(for: next.request, sequence: sequence, state: currentState()) else {
+            next.onFinish?()
+            sendNext()
+            return
+        }
         pending = Sent(sequence: sequence, replyID: packet.replyID, onFinish: next.onFinish)
 
         var bytes = packet.bytes

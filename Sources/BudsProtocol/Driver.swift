@@ -2,8 +2,10 @@
 /// that conforms to this under `Drivers/` and list it in `Drivers.all`.
 public protocol BudsDriver: Sendable {
     /// Shown in the panel, and saved to recognize the buds after they are renamed, so do not change
-    /// it later. Buds match when their Bluetooth name contains it.
+    /// it later. Buds match when their Bluetooth name contains it, in upper or lower case.
     var name: String { get }
+    /// True until someone has run the self-test on real buds. The panel then says so.
+    var isExperimental: Bool { get }
     /// The 16 bytes of the RFCOMM service that carries the settings.
     var serviceUUID: [UInt8] { get }
     /// The settings that the buds report. The panel shows controls for these only.
@@ -12,10 +14,14 @@ public protocol BudsDriver: Sendable {
     var soundProfiles: [SoundProfile: [Change]] { get }
     /// The changes that clear a sound profile when there is no earlier equalizer to restore.
     var flatSound: [Change] { get }
+    /// The most writes that one change can take. After each one the app reads the setting back, and asks
+    /// for the next packet until the buds report the change.
+    var writesPerChange: Int { get }
 
     /// The bytes for a request, or nil when the buds do not support it. `sequence` counts from 1 to
     /// 250 and starts again; protocols without sequence numbers can ignore it.
-    func packet(for request: Request, sequence: UInt8) -> Packet?
+    /// `state` is what the buds last reported, for protocols that write several settings at once.
+    func packet(for request: Request, sequence: UInt8, state: BudsState) -> Packet?
     /// Called for every new connection.
     func makeDecoder() -> any ReplyDecoder
 }
@@ -45,6 +51,9 @@ public protocol ReplyDecoder {
 }
 
 extension BudsDriver {
+    public var isExperimental: Bool { false }
+    public var writesPerChange: Int { 1 }
+
     /// Nil when the buds use another preset or curve, for example one chosen in the maker's app.
     public func soundProfile(in state: BudsState) -> SoundProfile? {
         SoundProfile.allCases.first { soundProfiles[$0]?.allSatisfy(state.reflects) == true }
@@ -56,8 +65,8 @@ public enum Drivers {
 
     /// The longest matching name wins, so "Buds 2" does not claim "Buds 2 Plus".
     public static func matching(bluetoothName: String?, in drivers: [any BudsDriver] = all) -> (any BudsDriver)? {
-        guard let bluetoothName else { return nil }
-        return drivers.filter { bluetoothName.contains($0.name) }.max { $0.name.count < $1.name.count }
+        guard let bluetoothName = bluetoothName?.lowercased() else { return nil }
+        return drivers.filter { bluetoothName.contains($0.name.lowercased()) }.max { $0.name.count < $1.name.count }
     }
 
     public static func named(_ name: String?) -> (any BudsDriver)? {
