@@ -1,7 +1,7 @@
 import AppKit
 import BudsProtocol
 
-/// `CMFBudsBar --self-test`: writes every setting to the connected buds, checks what they
+/// `BudsBar --self-test`: writes every setting to the connected buds, checks what they
 /// report back, and restores the original settings. Add `--reconnect` to also test
 /// disconnecting and connecting.
 final class SelfTest {

@@ -22,7 +22,7 @@ final class StatusPanel: NSObject, NSWindowDelegate {
         self.buds = buds
         super.init()
 
-        let image = NSImage(systemSymbolName: "earbuds", accessibilityDescription: "CMF Buds")
+        let image = NSImage(systemSymbolName: "earbuds", accessibilityDescription: "Buds Bar")
         image?.isTemplate = true
         item.button?.image = image
         item.button?.target = self

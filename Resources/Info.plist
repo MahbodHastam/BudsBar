@@ -3,11 +3,11 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleIdentifier</key>
-	<string>local.cmfbudsbar</string>
+	<string>local.budsbar</string>
 	<key>CFBundleName</key>
-	<string>CMF Buds Bar</string>
+	<string>Buds Bar</string>
 	<key>CFBundleExecutable</key>
-	<string>CMFBudsBar</string>
+	<string>BudsBar</string>
 	<key>CFBundleIconFile</key>
 	<string>AppIcon</string>
 	<key>CFBundlePackageType</key>
@@ -21,6 +21,6 @@
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>Connects to your CMF Buds and changes their settings.</string>
+	<string>Connects to your earbuds and changes their settings.</string>
 </dict>
 </plist>

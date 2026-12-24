@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds "dist/CMF Buds Bar.app". Needs only the Xcode Command Line Tools.
+# Builds "dist/Buds Bar.app". Needs only the Xcode Command Line Tools.
 #
 #   ARCHS="arm64 x86_64"  architectures to include (default: this Mac's)
 #   VERSION=1.2.3         version to put in the app (default: the one in Info.plist)
@@ -10,13 +10,13 @@ binaries=()
 for arch in ${ARCHS:-$(uname -m)}; do
     # Set the target explicitly: some toolchains default to a newer macOS than the one installed.
     triple="$arch-apple-macosx14.0"
-    swift build -c release --product CMFBudsBar --triple "$triple"
-    binaries+=("$(swift build -c release --triple "$triple" --show-bin-path)/CMFBudsBar")
+    swift build -c release --product BudsBar --triple "$triple"
+    binaries+=("$(swift build -c release --triple "$triple" --show-bin-path)/BudsBar")
 done
 
-app="dist/CMF Buds Bar.app"
+app="dist/Buds Bar.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-lipo -create "${binaries[@]}" -output "$app/Contents/MacOS/CMFBudsBar"
+lipo -create "${binaries[@]}" -output "$app/Contents/MacOS/BudsBar"
 cp Resources/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
 cp Resources/Info.plist "$app/Contents/Info.plist"
 if [ -n "${VERSION:-}" ]; then

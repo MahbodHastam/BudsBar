@@ -58,20 +58,20 @@ jobs:
             source=(--target "$GITHUB_SHA")
           fi
           gh release create "v$VERSION" \
-            "dist/CMF-Buds-Bar-$VERSION.zip" \
-            "dist/CMF-Buds-Bar-$VERSION.zip.sha256" \
-            --title "CMF Buds Bar $VERSION" \
+            "dist/Buds-Bar-$VERSION.zip" \
+            "dist/Buds-Bar-$VERSION.zip.sha256" \
+            --title "Buds Bar $VERSION" \
             --generate-notes \
             "${source[@]}"
 
       - name: Update the Homebrew cask
         run: |
-          read -r sha256 _ < "dist/CMF-Buds-Bar-$VERSION.zip.sha256"
+          read -r sha256 _ < "dist/Buds-Bar-$VERSION.zip.sha256"
           git fetch --depth=1 origin main
           git checkout -B main FETCH_HEAD
           ./scripts/update-cask.sh "$VERSION" "$sha256"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add Casks/cmf-buds-bar.rb
+          git add --all Casks cask_renames.json
           git commit -m "chore: update Homebrew cask to $VERSION"
           git push origin main

@@ -1,5 +1,8 @@
 import AppKit
 
+// Before anything reads a setting.
+SettingsMigration.run()
+
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 

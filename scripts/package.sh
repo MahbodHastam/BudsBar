@@ -12,7 +12,7 @@ fi
 ARCHS="arm64 x86_64" VERSION="$version" ./scripts/build.sh
 
 cd dist
-archive="CMF-Buds-Bar-$version.zip"
-ditto -c -k --keepParent "CMF Buds Bar.app" "$archive"
+archive="Buds-Bar-$version.zip"
+ditto -c -k --keepParent "Buds Bar.app" "$archive"
 shasum -a 256 "$archive" > "$archive.sha256"
 echo "Packaged dist/$archive"
