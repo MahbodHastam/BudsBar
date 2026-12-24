@@ -31,57 +31,67 @@ final class SelfTest {
     }
 
     private var isLoaded: Bool {
-        let state = buds.state
-        return buds.status == .ready && state.noiseMode != nil && state.ultraBass != nil && state.lowLag != nil
-            && state.equalizerPreset != nil && state.equalizerCurve != nil
-            && state.spatialAudio != nil && state.inEarDetection != nil
+        guard buds.status == .ready, let driver = buds.driver else { return false }
+        return driver.settings.allSatisfy(buds.state.hasReported)
     }
 
+    /// Tests the settings that the buds have reported, which are all the ones their driver supports.
     @MainActor private func testSettings() async {
-        guard let mode = buds.state.noiseMode, let bass = buds.state.ultraBass, let lowLag = buds.state.lowLag,
-              let preset = buds.state.equalizerPreset, let curve = buds.state.equalizerCurve,
-              let spatial = buds.state.spatialAudio, let inEar = buds.state.inEarDetection else { return }
-        let strength = buds.state.noiseStrength
-        print("original: \(buds.state)")
+        guard let driver = buds.driver else { return }
+        let original = buds.state
+        print("model: \(driver.name)")
+        print("original: \(original)")
 
-        for option in NoiseStrength.allCases {
-            await set(.noiseMode(.cancelling(option))) { $0.noiseMode == .cancelling(option) && $0.noiseStrength == option }
+        if original.noiseMode != nil {
+            for option in NoiseStrength.allCases {
+                await set(.noiseMode(.cancelling(option))) { $0.noiseMode == .cancelling(option) && $0.noiseStrength == option }
+            }
+            await set(.noiseMode(.transparency))
+            await set(.noiseMode(.normal))
         }
-        await set(.noiseMode(.transparency)) { $0.noiseMode == .transparency && $0.noiseStrength == .adaptive }
-        await set(.noiseMode(.normal)) { $0.noiseMode == .normal }
-        for level in UltraBass.levels {
-            await set(.ultraBass(UltraBass(level: level))) { $0.ultraBass == UltraBass(level: level) }
+        if original.ultraBass != nil {
+            for level in UltraBass.levels { await set(.ultraBass(UltraBass(level: level))) }
+            await set(.ultraBass(UltraBass(isOn: false, rawLevel: 10)))
         }
-        let off = UltraBass(isOn: false, rawLevel: 10)
-        await set(.ultraBass(off)) { $0.ultraBass == off }
-        await set(.lowLag(!lowLag)) { $0.lowLag == !lowLag }
-        await set(.spatialAudio(!spatial)) { $0.spatialAudio == !spatial }
-        await set(.inEarDetection(!inEar)) { $0.inEarDetection == !inEar }
+        if let isOn = original.lowLag { await set(.lowLag(!isOn)) }
+        if let isOn = original.spatialAudio { await set(.spatialAudio(!isOn)) }
+        if let isOn = original.inEarDetection { await set(.inEarDetection(!isOn)) }
+        var selected: SoundProfile?
         for option in SoundProfile.allCases {
-            option.changes.forEach(buds.apply)
-            await check("soundProfile(\(option))", timeout: 4) { self.buds.pending.isEmpty && self.buds.state.soundProfile == option }
+            guard let changes = driver.soundProfiles[option] else { continue }
+            changes.forEach(buds.apply)
+            await check("soundProfile(\(option))", timeout: 4) { self.isIdle && driver.soundProfile(in: self.buds.state) == option }
+            selected = option
         }
-        // Treble is selected now, so toggling it clears the profile.
-        buds.toggle(.treble)
-        await check("profile cleared", timeout: 4) { self.buds.pending.isEmpty && self.buds.state.soundProfile == nil }
+        if let selected {
+            // Toggling the selected profile clears it.
+            buds.toggle(selected)
+            await check("profile cleared", timeout: 4) { self.isIdle && driver.soundProfile(in: self.buds.state) == nil }
+        }
 
         print("restoring")
-        await set(.inEarDetection(inEar)) { $0.inEarDetection == inEar }
-        await set(.spatialAudio(spatial)) { $0.spatialAudio == spatial }
-        await set(.equalizerCurve(curve)) { $0.equalizerCurve == curve }
-        await set(.equalizerPreset(preset)) { $0.equalizerPreset == preset }
-        await set(.lowLag(lowLag)) { $0.lowLag == lowLag }
-        await set(.ultraBass(bass)) { $0.ultraBass == bass }
-        if let strength { await set(.noiseMode(.cancelling(strength))) { $0.noiseStrength == strength } }
-        await set(.noiseMode(mode)) { $0.noiseMode == mode }
+        if let isOn = original.inEarDetection { await set(.inEarDetection(isOn)) }
+        if let isOn = original.spatialAudio { await set(.spatialAudio(isOn)) }
+        if let curve = original.equalizerCurve { await set(.equalizerCurve(curve)) }
+        if let preset = original.equalizerPreset { await set(.equalizerPreset(preset)) }
+        if let isOn = original.lowLag { await set(.lowLag(isOn)) }
+        if let bass = original.ultraBass { await set(.ultraBass(bass)) }
+        if let strength = original.noiseStrength { await set(.noiseMode(.cancelling(strength))) { $0.noiseStrength == strength } }
+        if let mode = original.noiseMode { await set(.noiseMode(mode)) }
         print("final: \(buds.state)")
+    }
+
+    private var isIdle: Bool { buds.pending.isEmpty }
+
+    @MainActor private func set(_ change: Change) async {
+        await set(change) { $0.reflects(change) }
     }
 
     @MainActor private func set(_ change: Change, expect: @escaping (BudsState) -> Bool) async {
         // Opening the panel starts a refresh, so test changes the way a quick click makes them.
         buds.refresh()
         buds.apply(change)
-        await check("\(change)", timeout: 4) { self.buds.pending.isEmpty && expect(self.buds.state) }
+        await check("\(change)", timeout: 4) { self.isIdle && expect(self.buds.state) }
     }
 
     @MainActor private func check(_ name: String, timeout: TimeInterval, _ condition: () -> Bool) async {

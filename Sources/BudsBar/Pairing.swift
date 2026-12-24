@@ -1,10 +1,11 @@
+import BudsProtocol
 import Foundation
 import IOBluetooth
 
-/// Searches for buds in pairing mode and pairs with the first match.
+/// Searches for supported buds in pairing mode and pairs with the first match.
 final class Pairing: NSObject, IOBluetoothDeviceInquiryDelegate, IOBluetoothDevicePairDelegate {
     enum Outcome {
-        case paired(IOBluetoothDevice)
+        case paired(IOBluetoothDevice, any BudsDriver)
         case notFound
         case failed
     }
@@ -12,13 +13,12 @@ final class Pairing: NSObject, IOBluetoothDeviceInquiryDelegate, IOBluetoothDevi
     private static let searchSeconds: UInt8 = 30
     private static let pairTimeout: TimeInterval = 40
 
-    private let matches: (IOBluetoothDevice) -> Bool
     private var onFinish: ((Outcome) -> Void)?
     private var inquiry: IOBluetoothDeviceInquiry?
     private var pair: IOBluetoothDevicePair?
+    private var driver: (any BudsDriver)?
 
-    init(matches: @escaping (IOBluetoothDevice) -> Bool, onFinish: @escaping (Outcome) -> Void) {
-        self.matches = matches
+    init(onFinish: @escaping (Outcome) -> Void) {
         self.onFinish = onFinish
     }
 
@@ -46,12 +46,14 @@ final class Pairing: NSObject, IOBluetoothDeviceInquiryDelegate, IOBluetoothDevi
     }
 
     private func consider(_ device: IOBluetoothDevice?) {
-        guard onFinish != nil, pair == nil, let device, matches(device) else { return }
+        guard onFinish != nil, pair == nil, let device,
+              let driver = Drivers.matching(bluetoothName: device.name) else { return }
         guard let pair = IOBluetoothDevicePair(device: device) else {
             finish(.failed)
             return
         }
         self.pair = pair
+        self.driver = driver
         pair.delegate = self
         inquiry?.stop()
         guard pair.start() == kIOReturnSuccess else {
@@ -86,8 +88,8 @@ final class Pairing: NSObject, IOBluetoothDeviceInquiryDelegate, IOBluetoothDevi
 
     func devicePairingFinished(_ sender: Any!, error: IOReturn) {
         DispatchQueue.main.async { [self] in
-            guard let device = pair?.device() else { return }
-            finish(error == kIOReturnSuccess ? .paired(device) : .failed)
+            guard let device = pair?.device(), let driver else { return }
+            finish(error == kIOReturnSuccess ? .paired(device, driver) : .failed)
         }
     }
 }

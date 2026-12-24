@@ -1,9 +1,9 @@
-/// One message on the buds' control channel:
+/// One message on the CMF buds' control channel:
 /// `55 60 01 | command (LE16) | payload length (LE16) | operation | payload | CRC16 (LE16)`
-public struct Frame: Equatable, Sendable {
-    public var command: UInt16
-    public var operation: UInt8
-    public var payload: [UInt8]
+struct CMFFrame: Equatable, Sendable {
+    var command: UInt16
+    var operation: UInt8
+    var payload: [UInt8]
 
     static let header: [UInt8] = [0x55, 0x60, 0x01]
     /// Starts the frames the buds send on their own, such as a setting that just changed.
@@ -11,13 +11,13 @@ public struct Frame: Equatable, Sendable {
     static let prefixLength = 8
     static let maxPayload = 1024
 
-    public init(command: UInt16, operation: UInt8 = 0, payload: [UInt8] = []) {
+    init(command: UInt16, operation: UInt8 = 0, payload: [UInt8] = []) {
         self.command = command
         self.operation = operation
         self.payload = payload
     }
 
-    public var encoded: [UInt8] {
+    var encoded: [UInt8] {
         var bytes = Self.header
         bytes += littleEndian(command)
         bytes += littleEndian(UInt16(payload.count))
@@ -28,31 +28,31 @@ public struct Frame: Equatable, Sendable {
 }
 
 /// Reassembles frames from RFCOMM data, which can arrive split or merged.
-public struct FrameDecoder {
+struct CMFFrameDecoder {
     private var buffer: [UInt8] = []
 
-    public init() {}
+    init() {}
 
-    public mutating func feed(_ bytes: [UInt8]) -> [Frame] {
+    mutating func feed(_ bytes: [UInt8]) -> [CMFFrame] {
         buffer += bytes
-        var frames: [Frame] = []
-        while let start = buffer.firstIndex(of: Frame.header[0]) {
+        var frames: [CMFFrame] = []
+        while let start = buffer.firstIndex(of: CMFFrame.header[0]) {
             buffer.removeFirst(start)
-            guard buffer.count >= Frame.prefixLength else { return frames }
+            guard buffer.count >= CMFFrame.prefixLength else { return frames }
             let length = Int(word(at: 5))
             let header = Array(buffer[0..<3])
-            guard header == Frame.header || header == Frame.notificationHeader, length <= Frame.maxPayload else {
+            guard header == CMFFrame.header || header == CMFFrame.notificationHeader, length <= CMFFrame.maxPayload else {
                 buffer.removeFirst()
                 continue
             }
-            let bodyEnd = Frame.prefixLength + length
+            let bodyEnd = CMFFrame.prefixLength + length
             guard buffer.count >= bodyEnd + 2 else { return frames }
             guard crc16(buffer[0..<bodyEnd]) == word(at: bodyEnd) else {
                 buffer.removeFirst()
                 continue
             }
-            frames.append(Frame(command: word(at: 3), operation: buffer[7],
-                                payload: Array(buffer[Frame.prefixLength..<bodyEnd])))
+            frames.append(CMFFrame(command: word(at: 3), operation: buffer[7],
+                                payload: Array(buffer[CMFFrame.prefixLength..<bodyEnd])))
             buffer.removeFirst(bodyEnd + 2)
         }
         buffer.removeAll()

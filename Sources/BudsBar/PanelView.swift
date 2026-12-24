@@ -16,7 +16,7 @@ struct LivePanel: View {
     @ObservedObject var buds: BudsConnection
 
     var body: some View {
-        PanelView(status: buds.status, state: buds.state, pending: buds.pending, problem: buds.problem, actions: PanelActions(
+        PanelView(status: buds.status, driver: buds.driver, state: buds.state, pending: buds.pending, problem: buds.problem, actions: PanelActions(
             apply: { $0.forEach(buds.apply) },
             toggleProfile: buds.toggle,
             connect: buds.connect,
@@ -34,8 +34,9 @@ struct PanelView: View {
     static let animationDuration: TimeInterval = 0.15
 
     let status: BudsConnection.Status
+    let driver: (any BudsDriver)?
     let state: BudsState
-    var pending: [Query: Change] = [:]
+    var pending: [Setting: Change] = [:]
     let problem: String?
     let actions: PanelActions
 
@@ -45,7 +46,7 @@ struct PanelView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HeaderView(status: status, battery: state.battery)
+            HeaderView(name: driver?.name ?? "Buds Bar", status: status, battery: state.battery)
             if let hint {
                 Text(hint)
                     .font(.system(size: 11))
@@ -56,16 +57,26 @@ struct PanelView: View {
             }
             PanelDivider()
             if status == .ready {
-                VStack(spacing: 8) {
-                    noiseModes
-                    strengthCard
-                    soundProfilesCard
+                if supports(.noiseMode) || !profiles.isEmpty {
+                    VStack(spacing: 8) {
+                        if supports(.noiseMode) {
+                            noiseModes
+                            strengthCard
+                        }
+                        if !profiles.isEmpty { soundProfilesCard }
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 2)
+                    PanelDivider()
                 }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 2)
-                PanelDivider()
-                soundSettings
-                PanelDivider()
+                if supports(.ultraBass) {
+                    BassRow(bass: state.ultraBass, isLoading: pending[.ultraBass] != nil) { actions.apply([.ultraBass($0)]) }
+                    PanelDivider()
+                }
+                if supports(.lowLag) || supports(.spatialAudio) || supports(.inEarDetection) {
+                    toggles
+                    PanelDivider()
+                }
             }
             connectionSection
         }
@@ -75,6 +86,8 @@ struct PanelView: View {
         .animation(.panel, value: showsStrength)
         .animation(.panel, value: showsSoundProfiles)
     }
+
+    private func supports(_ setting: Setting) -> Bool { driver?.settings.contains(setting) == true }
 
     private var hint: String? {
         if let problem { return problem }
@@ -140,6 +153,10 @@ struct PanelView: View {
 
     // MARK: Sound
 
+    private var profiles: [SoundProfile] {
+        SoundProfile.allCases.filter { driver?.soundProfiles[$0] != nil }
+    }
+
     private var isChangingEqualizer: Bool {
         pending[.equalizerPreset] != nil || pending[.equalizerCurve] != nil
     }
@@ -147,8 +164,8 @@ struct PanelView: View {
     private var soundProfilesCard: some View {
         CollapsibleCard(title: "Sound Profiles", icon: "slider.vertical.3", isExpanded: $showsSoundProfiles) {
             HStack(spacing: 0) {
-                ForEach(SoundProfile.allCases, id: \.self) { profile in
-                    SoundProfileButton(profile: profile, isSelected: state.soundProfile == profile,
+                ForEach(profiles, id: \.self) { profile in
+                    SoundProfileButton(profile: profile, isSelected: driver?.soundProfile(in: state) == profile,
                                        isLoading: isChangingEqualizer && clickedProfile == profile) {
                         clickedProfile = profile
                         actions.toggleProfile(profile)
@@ -161,19 +178,17 @@ struct PanelView: View {
         .disabled(state.equalizerPreset == nil)
     }
 
-    private var soundSettings: some View {
+    private var toggles: some View {
         VStack(spacing: 0) {
-            BassRow(bass: state.ultraBass, isLoading: pending[.ultraBass] != nil) { actions.apply([.ultraBass($0)]) }
-            PanelDivider()
-            toggle("Low Lag Mode", icon: "bolt.fill", isOn: state.lowLag) { .lowLag($0) }
-            toggle("Spatial Audio", icon: "move.3d", isOn: state.spatialAudio) { .spatialAudio($0) }
-            toggle("In-ear Detection", icon: "ear", isOn: state.inEarDetection) { .inEarDetection($0) }
+            if supports(.lowLag) { toggle("Low Lag Mode", icon: "bolt.fill", isOn: state.lowLag) { .lowLag($0) } }
+            if supports(.spatialAudio) { toggle("Spatial Audio", icon: "move.3d", isOn: state.spatialAudio) { .spatialAudio($0) } }
+            if supports(.inEarDetection) { toggle("In-ear Detection", icon: "ear", isOn: state.inEarDetection) { .inEarDetection($0) } }
         }
     }
 
     /// Disabled until the buds have reported the setting.
     private func toggle(_ title: String, icon: String, isOn: Bool?, change: @escaping (Bool) -> Change) -> some View {
-        let isLoading = pending[change(true).readback] != nil
+        let isLoading = pending[change(true).setting] != nil
         return PanelRow(title, icon: icon) {
             actions.apply([change(isOn != true)])
         } trailing: {
@@ -214,6 +229,7 @@ struct PanelView: View {
 // MARK: - Header
 
 private struct HeaderView: View {
+    let name: String
     let status: BudsConnection.Status
     let battery: Battery?
 
@@ -224,7 +240,7 @@ private struct HeaderView: View {
                 .foregroundStyle(LinearGradient(colors: [Color(nsColor: .secondaryLabelColor), Color(nsColor: .labelColor)], startPoint: .top, endPoint: .bottom))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
-                Text("CMF Buds 2 Plus").font(.system(size: 14, weight: .semibold))
+                Text(name).font(.system(size: 14, weight: .semibold))
                 Label(status.title, systemImage: status.symbol)
                     .labelStyle(StatusLabelStyle(isBusy: status.isBusy))
                     .foregroundStyle(status.color)

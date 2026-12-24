@@ -19,8 +19,8 @@ final class BudsConnection: NSObject, ObservableObject, CBCentralManagerDelegate
         case disconnecting
     }
 
-    private static let modelName = "CMF Buds 2 Plus"
     private static let savedAddressKey = "BudsAddress"
+    private static let savedModelKey = "BudsModel"
     private static let ownEqualizerKey = "OwnEqualizer"
     private static let connectTimeout: TimeInterval = 25
     /// The buds refuse a control channel that is opened right after they connect.
@@ -28,9 +28,11 @@ final class BudsConnection: NSObject, ObservableObject, CBCentralManagerDelegate
     private static let retryDelays: [TimeInterval] = [1, 2, 5, 10, 30]
 
     @Published private(set) var status = Status.starting
+    /// The model of the paired buds.
+    @Published private(set) var driver: (any BudsDriver)?
     @Published private(set) var state = BudsState()
     /// Changes that the buds have not confirmed yet, by the setting they affect.
-    @Published private(set) var pending: [Query: Change] = [:]
+    @Published private(set) var pending: [Setting: Change] = [:]
     /// The last thing that went wrong, until the next attempt.
     @Published private(set) var problem: String?
 
@@ -92,12 +94,12 @@ final class BudsConnection: NSObject, ObservableObject, CBCentralManagerDelegate
         guard isPoweredOn, status == .notPaired else { return }
         problem = nil
         status = .searching
-        let pairing = Pairing(matches: { $0.name?.contains(Self.modelName) == true }) { [weak self] outcome in
+        let pairing = Pairing { [weak self] outcome in
             guard let self else { return }
             self.pairing = nil
             switch outcome {
-            case .paired(let device):
-                self.adopt(device)
+            case .paired(let device, let driver):
+                self.adopt(device, driver: driver)
                 self.status = .disconnected
                 if device.isConnected() { self.evaluate() } else { self.connect() }
             case .notFound:
@@ -120,29 +122,31 @@ final class BudsConnection: NSObject, ObservableObject, CBCentralManagerDelegate
 
     /// Ignored while an earlier change to the same setting is unconfirmed.
     func apply(_ change: Change) {
-        let setting = change.readback
+        let setting = change.setting
         guard status == .ready, pending[setting] == nil else { return }
         pending[setting] = change
-        channel?.send(change.frame) { [weak self] in
+        channel?.send(.write(change)) { [weak self] in
             guard let self else { return }
             // The buds normally report the new value before they acknowledge the change.
             if self.state.reflects(change) {
                 self.pending[setting] = nil
             } else {
-                self.channel?.send(setting.frame) { [weak self] in self?.pending[setting] = nil }
+                self.channel?.send(.read(setting)) { [weak self] in self?.pending[setting] = nil }
             }
         }
     }
 
     /// Selects a profile, or clears it and brings back the equalizer used before any profile.
     func toggle(_ profile: SoundProfile) {
-        guard let current = state.equalizer, pending[.equalizerPreset] == nil, pending[.equalizerCurve] == nil else { return }
+        guard let driver, let profileChanges = driver.soundProfiles[profile], let current = state.equalizer,
+              pending[.equalizerPreset] == nil, pending[.equalizerCurve] == nil else { return }
         let changes: [Change]
-        if state.soundProfile == profile {
-            changes = (ownEqualizer ?? .flat).changes
+        let selected = driver.soundProfile(in: state)
+        if selected == profile {
+            changes = ownEqualizer?.changes ?? driver.flatSound
         } else {
-            if state.soundProfile == nil { ownEqualizer = current }
-            changes = profile.changes
+            if selected == nil { ownEqualizer = current }
+            changes = profileChanges
         }
         changes.forEach(apply)
     }
@@ -163,7 +167,7 @@ final class BudsConnection: NSObject, ObservableObject, CBCentralManagerDelegate
 
     func refresh() {
         if status == .notPaired || status == .disconnected { evaluate() }
-        Query.allCases.forEach { channel?.refresh($0) }
+        for setting in Setting.allCases where driver?.settings.contains(setting) == true { channel?.refresh(setting) }
     }
 
     // MARK: Tracking the device
@@ -198,9 +202,10 @@ final class BudsConnection: NSObject, ObservableObject, CBCentralManagerDelegate
     private func evaluate() {
         guard isPoweredOn, status != .searching else { return }
         if let paired = pairedBuds() {
-            if paired.addressString != device?.addressString { adopt(paired) }
+            if paired.device.addressString != device?.addressString { adopt(paired.device, driver: paired.driver) }
         } else {
             device = nil
+            driver = nil
         }
         guard let device else {
             dropChannel()
@@ -215,15 +220,33 @@ final class BudsConnection: NSObject, ObservableObject, CBCentralManagerDelegate
         }
     }
 
-    /// Prefers the buds used last, so they are still found after being renamed.
-    private func pairedBuds() -> IOBluetoothDevice? {
-        let paired = IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice] ?? []
-        let saved = UserDefaults.standard.string(forKey: Self.savedAddressKey)
-        return paired.first { $0.addressString == saved } ?? paired.first { $0.name?.contains(Self.modelName) == true }
+    private var currentBuds: (device: IOBluetoothDevice, driver: any BudsDriver)? {
+        guard let device, let driver else { return nil }
+        return (device, driver)
     }
 
-    private func adopt(_ device: IOBluetoothDevice) {
+    /// Prefers the buds used last, so they are still found after being renamed.
+    private func pairedBuds() -> (device: IOBluetoothDevice, driver: any BudsDriver)? {
+        let paired = IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice] ?? []
+        let saved = UserDefaults.standard.string(forKey: Self.savedAddressKey)
+        if let device = paired.first(where: { $0.addressString == saved }) {
+            // Version 1.0.0 did not save the model, because it only supported this one.
+            let driver = Drivers.named(UserDefaults.standard.string(forKey: Self.savedModelKey))
+                ?? Drivers.matching(bluetoothName: device.name) ?? CMFBuds2Plus()
+            return (device, driver)
+        }
+        for device in paired {
+            if let driver = Drivers.matching(bluetoothName: device.name) { return (device, driver) }
+        }
+        return nil
+    }
+
+    private func adopt(_ device: IOBluetoothDevice, driver: any BudsDriver) {
         self.device = device
+        self.driver = driver
+        // Preset numbers mean something else on another model.
+        if let model = UserDefaults.standard.string(forKey: Self.savedModelKey), model != driver.name { ownEqualizer = nil }
+        UserDefaults.standard.set(driver.name, forKey: Self.savedModelKey)
         UserDefaults.standard.set(device.addressString, forKey: Self.savedAddressKey)
         disconnectNotification?.unregister()
         disconnectNotification = device.register(
@@ -238,12 +261,12 @@ final class BudsConnection: NSObject, ObservableObject, CBCentralManagerDelegate
 
     @objc private func deviceConnected(_ notification: IOBluetoothUserNotification!, device connected: IOBluetoothDevice!) {
         DispatchQueue.main.async { [self] in
-            guard status != .searching, let connected,
-                  connected.addressString == (device ?? pairedBuds())?.addressString else { return }
+            guard status != .searching, let connected, let known = currentBuds ?? pairedBuds(),
+                  connected.addressString == known.device.addressString else { return }
             attempt += 1
             failedOpens = 0
             problem = nil
-            adopt(connected)
+            adopt(connected, driver: known.driver)
             openChannelWhenSettled()
         }
     }
@@ -276,9 +299,9 @@ final class BudsConnection: NSObject, ObservableObject, CBCentralManagerDelegate
     }
 
     private func openChannel() {
-        guard channel == nil, let device else { return }
+        guard channel == nil, let device, let driver else { return }
         status = .waitingForControls
-        let channel = ControlChannel(device: device)
+        let channel = ControlChannel(device: device, driver: driver)
         self.channel = channel
         channel.onOpen = { [weak self] in
             guard let self else { return }
@@ -287,7 +310,11 @@ final class BudsConnection: NSObject, ObservableObject, CBCentralManagerDelegate
             self.status = .ready
             self.refresh()
         }
-        channel.onFrame = { [weak self] in self?.state.apply($0) }
+        var decoder = driver.makeDecoder()
+        channel.onReceive = { [weak self] bytes in
+            guard let self else { return [] }
+            return decoder.receive(bytes, updating: &self.state)
+        }
         channel.onEnd = { [weak self] in self?.channelEnded() }
         channel.open()
     }
