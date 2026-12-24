@@ -114,20 +114,16 @@ struct PanelView: View {
 
     private var noiseModes: some View {
         HStack(spacing: 8) {
-            ModeButton(title: "Normal", isSelected: state.noiseMode == .normal, isLoading: pendingMode == .normal) {
+            ModeButton(title: "Normal", icon: "person.fill", isSelected: state.noiseMode == .normal, isLoading: pendingMode == .normal) {
                 actions.apply([.noiseMode(.normal)])
-            } icon: {
-                Image(systemName: "waveform")
             }
-            ModeButton(title: "Noise Cancelling", isSelected: isCancelling, isLoading: pendingStrength != nil && !isCancelling) {
+            ModeButton(title: "Noise Cancelling", icon: "person.crop.circle", isSelected: isCancelling,
+                       isLoading: pendingStrength != nil && !isCancelling) {
                 actions.apply([.noiseMode(.cancelling(strength))])
-            } icon: {
-                SineWave.icon
             }
-            ModeButton(title: "Transparency", isSelected: state.noiseMode == .transparency, isLoading: pendingMode == .transparency) {
+            ModeButton(title: "Transparency", icon: "person.wave.2.fill", isSelected: state.noiseMode == .transparency,
+                       isLoading: pendingMode == .transparency) {
                 actions.apply([.noiseMode(.transparency)])
-            } icon: {
-                Image(systemName: "waveform.path")
             }
         }
         .allowsHitTesting(pendingMode == nil)
@@ -393,12 +389,12 @@ private struct PanelDivider: View {
 
 // MARK: - Noise controls
 
-private struct ModeButton<Icon: View>: View {
+private struct ModeButton: View {
     let title: String
+    let icon: String
     let isSelected: Bool
     let isLoading: Bool
     let action: () -> Void
-    @ViewBuilder let icon: Icon
 
     @State private var isHovered = false
     @Environment(\.isEnabled) private var isEnabled
@@ -407,7 +403,7 @@ private struct ModeButton<Icon: View>: View {
         let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
         Button(action: action) {
             VStack(spacing: 6) {
-                icon.font(.system(size: 17, weight: .medium)).frame(height: 20).loading(isLoading)
+                Image(systemName: icon).font(.system(size: 17, weight: .medium)).frame(height: 20).loading(isLoading)
                 Text(title).font(.system(size: 11, weight: .medium)).lineLimit(1).minimumScaleFactor(0.85)
             }
             .foregroundStyle(isSelected ? .white : .primary)
