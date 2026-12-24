@@ -21,7 +21,7 @@ The panel shows the controls that your model supports:
 ### Homebrew
 
 ```sh
-brew tap mahbodhastam/budsbar https://github.com/MahbodHastam/CMFBudsBar
+brew tap mahbodhastam/budsbar https://github.com/MahbodHastam/BudsBar
 brew install --cask mahbodhastam/budsbar/buds-bar
 ```
 
