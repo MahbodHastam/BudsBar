@@ -33,13 +33,13 @@ final class ControlChannel: NSObject, IOBluetoothRFCOMMChannelDelegate {
     private struct Queued {
         var request: Request
         var replyID: UInt16
-        var onFinish: (() -> Void)?
+        var onFinish: ((Packet?) -> Void)?
     }
 
     private struct Sent {
         var sequence: UInt8
-        var replyID: UInt16
-        var onFinish: (() -> Void)?
+        var packet: Packet
+        var onFinish: ((Packet?) -> Void)?
     }
 
     init(device: IOBluetoothDevice, driver: any BudsDriver) {
@@ -71,11 +71,12 @@ final class ControlChannel: NSObject, IOBluetoothRFCOMMChannelDelegate {
         sendNext()
     }
 
-    /// Sends a request that the user is waiting for. `onFinish` runs after the reply, or when it is overdue.
-    func send(_ request: Request, onFinish: @escaping () -> Void) {
+    /// Sends a request that the user is waiting for. `onFinish` runs with the packet that the buds
+    /// replied to, or with nil when the reply is overdue or nothing was sent.
+    func send(_ request: Request, onFinish: @escaping (Packet?) -> Void) {
         guard isOpen else { return }
         guard let replyID = driver.packet(for: request, sequence: 1, state: currentState())?.replyID else {
-            onFinish()
+            onFinish(nil)
             return
         }
         changes.append(Queued(request: request, replyID: replyID, onFinish: onFinish))
@@ -90,11 +91,11 @@ final class ControlChannel: NSObject, IOBluetoothRFCOMMChannelDelegate {
         sequence = sequence % 250 + 1
         // Requests without a packet are not queued, but the state can change while one waits.
         guard let packet = driver.packet(for: next.request, sequence: sequence, state: currentState()) else {
-            next.onFinish?()
+            next.onFinish?(nil)
             sendNext()
             return
         }
-        pending = Sent(sequence: sequence, replyID: packet.replyID, onFinish: next.onFinish)
+        pending = Sent(sequence: sequence, packet: packet, onFinish: next.onFinish)
 
         var bytes = packet.bytes
         guard channel.writeSync(&bytes, length: UInt16(bytes.count)) == kIOReturnSuccess else {
@@ -102,14 +103,13 @@ final class ControlChannel: NSObject, IOBluetoothRFCOMMChannelDelegate {
             return
         }
         let sent = sequence
-        after(Self.replyTimeout) { $0.finishRequest(sent) }
+        after(Self.replyTimeout) { $0.finishRequest(sent, isAnswered: false) }
     }
 
-    private func finishRequest(_ finished: UInt8) {
-        guard pending?.sequence == finished else { return }
-        let onFinish = pending?.onFinish
+    private func finishRequest(_ finished: UInt8, isAnswered: Bool) {
+        guard let sent = pending, sent.sequence == finished else { return }
         pending?.onFinish = nil
-        onFinish?()
+        sent.onFinish?(isAnswered ? sent.packet : nil)
         after(Self.requestGap) { channel in
             guard channel.pending?.sequence == finished else { return }
             channel.pending = nil
@@ -189,7 +189,7 @@ final class ControlChannel: NSObject, IOBluetoothRFCOMMChannelDelegate {
         DispatchQueue.main.async { [self] in
             guard !hasEnded else { return }
             let replies = onReceive?(bytes) ?? []
-            if let pending, replies.contains(pending.replyID) { finishRequest(pending.sequence) }
+            if let pending, replies.contains(pending.packet.replyID) { finishRequest(pending.sequence, isAnswered: true) }
         }
     }
 

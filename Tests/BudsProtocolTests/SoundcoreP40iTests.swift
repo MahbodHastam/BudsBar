@@ -73,18 +73,28 @@ private let rightBudOnly = bytes(
     for start in [bothBuds, rightBudOnly] {
         for mode in modes {
             var state = state(after: reply(0x0101, start))
-            var decoder = driver.makeDecoder()
             for _ in 0..<driver.writesPerChange where !state.reflects(.noiseMode(mode)) {
                 let old = try #require(state.rawNoise)
                 let packet = try #require(driver.packet(for: .write(.noiseMode(mode)), sequence: 1, state: state))
                 #expect(packet.replyID == 0x0681)
                 let block = Array(packet.bytes[9..<16])
                 #expect(zip(old, block).filter { $0 != $1 }.count == 1)
-                #expect(decoder.receive(reply(0x0681) + reply(0x0601, block), updating: &state) == [0x0681, 0x0601])
+                // The buds only acknowledge the write. They do not have to report the new values.
+                #expect(driver.acknowledge(packet, updating: &state))
+                #expect(state.rawNoise == block)
             }
             #expect(state.reflects(.noiseMode(mode)), "\(mode)")
         }
     }
+}
+
+@Test func soundcoreAcknowledgesOnlyNoiseWrites() throws {
+    let driver = SoundcoreP40i()
+    let original = state(after: reply(0x0101, bothBuds))
+    var state = original
+    let read = try #require(driver.packet(for: .read(.noiseMode), sequence: 1, state: state))
+    #expect(!driver.acknowledge(read, updating: &state))
+    #expect(state == original)
 }
 
 @Test func soundcoreReassemblesSplitFramesAndSkipsCorruptOnes() {

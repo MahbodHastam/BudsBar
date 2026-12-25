@@ -130,14 +130,19 @@ final class BudsConnection: NSObject, ObservableObject, CBCentralManagerDelegate
 
     private func write(_ change: Change, writesLeft: Int) {
         let setting = change.setting
-        channel?.send(.write(change)) { [weak self] in
+        channel?.send(.write(change)) { [weak self] answered in
             guard let self else { return }
-            // The buds normally report the new value before they acknowledge the change.
+            let isStored = answered.map { self.driver?.acknowledge($0, updating: &self.state) == true } ?? false
+            // Other buds normally report the new value before they acknowledge the change.
             if self.state.reflects(change) {
                 self.pending[setting] = nil
                 return
             }
-            self.channel?.send(.read(setting)) { [weak self] in
+            if isStored, writesLeft > 1 {
+                self.write(change, writesLeft: writesLeft - 1)
+                return
+            }
+            self.channel?.send(.read(setting)) { [weak self] _ in
                 guard let self else { return }
                 if writesLeft > 1, !self.state.reflects(change) {
                     self.write(change, writesLeft: writesLeft - 1)

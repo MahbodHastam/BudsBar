@@ -35,6 +35,14 @@ public struct SoundcoreP40i: BudsDriver {
         }
     }
 
+    /// Right after a noise change, the buds can still report the old mode when asked.
+    public func acknowledge(_ packet: Packet, updating state: inout BudsState) -> Bool {
+        guard packet.replyID == Self.writeNoise,
+              let noise = SoundcoreNoise(Array(packet.bytes.dropFirst(SoundcoreFrame.prefixLength).dropLast())) else { return false }
+        state.apply(noise)
+        return true
+    }
+
     public func makeDecoder() -> any ReplyDecoder { SoundcoreP40iDecoder() }
 }
 
@@ -84,7 +92,10 @@ private extension BudsState {
     }
 
     private mutating func applyNoise(_ data: [UInt8]) {
-        guard let noise = SoundcoreNoise(data) else { return }
+        if let noise = SoundcoreNoise(data) { apply(noise) }
+    }
+
+    mutating func apply(_ noise: SoundcoreNoise) {
         rawNoise = noise.bytes
         noiseMode = noise.mode
         noiseStrength = noise.strength
