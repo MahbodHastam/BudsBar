@@ -120,6 +120,8 @@ public struct BudsState: Equatable, Sendable {
     public var noiseMode: NoiseMode?
     /// The strength the buds last used for noise cancelling, reported in every mode.
     public var noiseStrength: NoiseStrength?
+    /// The noise settings as the buds sent them, for drivers that have to write them back together.
+    public var rawNoise: [UInt8]?
     public var ultraBass: UltraBass?
     public var lowLag: Bool?
     public var spatialAudio: Bool?

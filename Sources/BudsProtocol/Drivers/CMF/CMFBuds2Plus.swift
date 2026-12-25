@@ -18,7 +18,7 @@ public struct CMFBuds2Plus: BudsDriver {
 
     public init() {}
 
-    public func packet(for request: Request, sequence: UInt8) -> Packet? {
+    public func packet(for request: Request, sequence: UInt8, state: BudsState) -> Packet? {
         var frame = switch request {
         case .read(let setting): Self.frame(reading: setting)
         case .write(let change): Self.frame(writing: change)

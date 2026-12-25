@@ -2,6 +2,8 @@ import AppKit
 import BudsProtocol
 import SwiftUI
 
+private typealias ViewState<Value> = SwiftUI.State<Value>
+
 struct PanelActions {
     var apply: ([Change]) -> Void
     var toggleProfile: (SoundProfile) -> Void
@@ -42,7 +44,7 @@ struct PanelView: View {
 
     @AppStorage("ShowsStrength") private var showsStrength = true
     @AppStorage("ShowsSoundProfiles") private var showsSoundProfiles = false
-    @State private var clickedProfile: SoundProfile?
+    @ViewState private var clickedProfile: SoundProfile?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -91,6 +93,9 @@ struct PanelView: View {
 
     private var hint: String? {
         if let problem { return problem }
+        if status == .ready, driver?.isExperimental == true {
+            return "Experimental: support for this model has not been tested on real buds yet."
+        }
         guard status == .notPaired || status == .searching else { return nil }
         return "To pair: open the case with the buds in it and hold its button for 3 seconds."
     }
@@ -230,7 +235,9 @@ private struct HeaderView: View {
     let battery: Battery?
 
     var body: some View {
-        HStack(spacing: 14) {
+        // Three batteries leave less room for the name.
+        let isTight = cells.count > 2
+        HStack(spacing: isTight ? 9 : 14) {
             Image(systemName: "earbuds")
                 .font(.system(size: 32, weight: .medium))
                 .foregroundStyle(LinearGradient(colors: [Color(nsColor: .secondaryLabelColor), Color(nsColor: .labelColor)], startPoint: .top, endPoint: .bottom))
@@ -242,10 +249,11 @@ private struct HeaderView: View {
                     .foregroundStyle(status.color)
             }
             .lineLimit(1)
+            .minimumScaleFactor(0.8)
             Spacer(minLength: 0)
             if !cells.isEmpty {
                 Rectangle().fill(.primary.opacity(0.22)).frame(width: 1, height: 32)
-                HStack(spacing: 12) {
+                HStack(spacing: isTight ? 6 : 12) {
                     ForEach(cells, id: \.part) { BatteryRing(part: $0.part, cell: $0.cell) }
                 }
             }
@@ -315,7 +323,7 @@ private struct PanelRow<Trailing: View>: View {
     private let action: () -> Void
     private let trailing: Trailing
 
-    @State private var isHovered = false
+    @ViewState private var isHovered = false
     @Environment(\.isEnabled) private var isEnabled
 
     init(_ title: String, icon: String, action: @escaping () -> Void,
@@ -396,7 +404,7 @@ private struct ModeButton: View {
     let isLoading: Bool
     let action: () -> Void
 
-    @State private var isHovered = false
+    @ViewState private var isHovered = false
     @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
@@ -429,7 +437,7 @@ private struct SegmentButton: View {
     let isLast: Bool
     let action: () -> Void
 
-    @State private var isHovered = false
+    @ViewState private var isHovered = false
 
     var body: some View {
         let shape = UnevenRoundedRectangle(
@@ -501,7 +509,7 @@ private struct SoundProfileButton: View {
     let isLoading: Bool
     let action: () -> Void
 
-    @State private var isHovered = false
+    @ViewState private var isHovered = false
     @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
@@ -556,7 +564,7 @@ private struct BassRow: View {
     let onCommit: (UltraBass) -> Void
 
     /// The level being dragged to, kept until the buds report the change.
-    @State private var draft: Int?
+    @ViewState private var draft: Int?
 
     private var level: Int {
         if let draft { return draft }
@@ -653,7 +661,7 @@ private struct SteppedSlider: View {
 private struct Loading: ViewModifier {
     let isLoading: Bool
 
-    @State private var showsSpinner = false
+    @ViewState private var showsSpinner = false
 
     func body(content: Content) -> some View {
         content

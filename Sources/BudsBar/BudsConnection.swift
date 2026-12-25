@@ -123,15 +123,32 @@ final class BudsConnection: NSObject, ObservableObject, CBCentralManagerDelegate
     /// Ignored while an earlier change to the same setting is unconfirmed.
     func apply(_ change: Change) {
         let setting = change.setting
-        guard status == .ready, pending[setting] == nil else { return }
+        guard status == .ready, pending[setting] == nil, let driver else { return }
         pending[setting] = change
-        channel?.send(.write(change)) { [weak self] in
+        write(change, writesLeft: driver.writesPerChange)
+    }
+
+    private func write(_ change: Change, writesLeft: Int) {
+        let setting = change.setting
+        channel?.send(.write(change)) { [weak self] answered in
             guard let self else { return }
-            // The buds normally report the new value before they acknowledge the change.
+            let isStored = answered.map { self.driver?.acknowledge($0, updating: &self.state) == true } ?? false
+            // Other buds normally report the new value before they acknowledge the change.
             if self.state.reflects(change) {
                 self.pending[setting] = nil
-            } else {
-                self.channel?.send(.read(setting)) { [weak self] in self?.pending[setting] = nil }
+                return
+            }
+            if isStored, writesLeft > 1 {
+                self.write(change, writesLeft: writesLeft - 1)
+                return
+            }
+            self.channel?.send(.read(setting)) { [weak self] _ in
+                guard let self else { return }
+                if writesLeft > 1, !self.state.reflects(change) {
+                    self.write(change, writesLeft: writesLeft - 1)
+                } else {
+                    self.pending[setting] = nil
+                }
             }
         }
     }
@@ -315,6 +332,7 @@ final class BudsConnection: NSObject, ObservableObject, CBCentralManagerDelegate
             guard let self else { return [] }
             return decoder.receive(bytes, updating: &self.state)
         }
+        channel.currentState = { [weak self] in self?.state ?? BudsState() }
         channel.onEnd = { [weak self] in self?.channelEnded() }
         channel.open()
     }

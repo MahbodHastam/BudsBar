@@ -4,7 +4,7 @@
 
 One menu bar app to control any earbuds from your Mac.
 
-That is the goal. Today it works with **CMF Buds 2 Plus**, and [you can add yours](#add-your-earbuds).
+That is the goal. Today it works with [these models](#supported-devices), and [you can add yours](#add-your-earbuds).
 
 <img src="docs/preview.png" alt="The Buds Bar panel in dark and light mode" width="780">
 
@@ -62,7 +62,8 @@ login, add the new one.
 
 | Model | Status |
 |---|---|
-| CMF Buds 2 Plus (firmware 1.0.1.54) | Every setting written and read back. |
+| CMF Buds 2 Plus (firmware 1.0.1.54) | ✔️ Stable |
+| Soundcore P40i | ✔️ Stable |
 
 Other models do not work yet, including other Nothing and CMF earbuds. The app recognizes buds by their Bluetooth name.
 
@@ -128,7 +129,7 @@ main work is finding out what they are.
    correctly. Others can then check the driver without owning the earbuds. Remove serial numbers and Bluetooth
    addresses first.
 5. **Try it on your earbuds.** Run the self-test from [Development](#development), then open a pull request with its
-   output and your earbuds' firmware version.
+   output and your earbuds' firmware version. If you could not test on real buds, set `isExperimental` in your driver.
 
 ## License
 
