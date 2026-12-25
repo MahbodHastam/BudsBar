@@ -4,8 +4,7 @@
 
 One menu bar app to control any earbuds from your Mac.
 
-That is the goal. Today it works with **CMF Buds 2 Plus**, has experimental support for
-**Soundcore P40i**, and [you can add yours](#add-your-earbuds).
+That is the goal. Today it works with [these models](#supported-devices), and [you can add yours](#add-your-earbuds).
 
 <img src="docs/preview.png" alt="The Buds Bar panel in dark and light mode" width="780">
 
@@ -64,10 +63,7 @@ login, add the new one.
 | Model | Status |
 |---|---|
 | CMF Buds 2 Plus (firmware 1.0.1.54) | ✔️ Stable |
-| Soundcore P40i | **Experimental.** Battery and noise control only. Not tested on real buds yet. |
-
-If you have an experimental model, please run the [self-test](#development) and open an issue with its
-output and your firmware version.
+| Soundcore P40i | ✔️ Stable |
 
 Other models do not work yet, including other Nothing and CMF earbuds. The app recognizes buds by their Bluetooth name.
 

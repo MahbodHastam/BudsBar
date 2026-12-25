@@ -1,5 +1,5 @@
-/// Soundcore P40i (model A3955). Experimental: written from the protocol that OpenSCQ30 documents
-/// (https://github.com/Oppzippy/OpenSCQ30) and tested with recorded replies only, not with real buds.
+/// Soundcore P40i (model A3955), written from the protocol that OpenSCQ30 documents
+/// (https://github.com/Oppzippy/OpenSCQ30).
 ///
 /// Left out on purpose: the equalizer, because writing it also rewrites the owner's HearID hearing
 /// profile, and the gaming and movie modes, because no known message reads them back.
@@ -8,7 +8,6 @@ public struct SoundcoreP40i: BudsDriver {
     static let writeNoise: UInt16 = 0x0681
 
     public let name = "Soundcore P40i"
-    public let isExperimental = true
     public let serviceUUID: [UInt8] = [
         0x0C, 0xF1, 0x2D, 0x31, 0xFA, 0xC3, 0x45, 0x53, 0xBD, 0x80, 0xD6, 0x83, 0x2E, 0x7B, 0x39, 0x55,
     ]
