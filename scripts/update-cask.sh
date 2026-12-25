@@ -10,7 +10,6 @@ if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$sha256" =~ ^[0-9a-f]{64}$ ]]
     exit 64
 fi
 
-# GitHub Actions sets this, so the links stay right if the repository is renamed.
 repository="${GITHUB_REPOSITORY:-MahbodHastam/BudsBar}"
 
 mkdir -p Casks
@@ -22,7 +21,7 @@ cask "buds-bar" do
 
   url "https://github.com/$repository/releases/download/v#{version}/Buds-Bar-#{version}.zip"
   name "Buds Bar"
-  desc "Menu bar controls for CMF Buds 2 Plus earbuds"
+  desc "Menu bar controls for bluetooth earbuds"
   homepage "https://github.com/$repository"
 
   depends_on macos: :sonoma
@@ -33,7 +32,6 @@ cask "buds-bar" do
 
   zap trash: [
     "~/Library/Preferences/local.budsbar.plist",
-    "~/Library/Preferences/local.cmfbudsbar.plist",
   ]
 
   caveats <<~EOS
