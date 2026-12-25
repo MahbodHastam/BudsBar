@@ -51,11 +51,6 @@ shasum -a 256 -c Buds-Bar-*.zip.sha256
 
 **Update:** quit the app, then replace it with the new version. macOS may ask for Bluetooth access again.
 
-**Coming from CMF Buds Bar:** this app had that name up to version 1.0.0. With Homebrew, run `brew update` and
-`brew upgrade --cask buds-bar`. Otherwise quit the old app, move it to the Trash and install Buds Bar. Your settings
-carry over the first time you open it. macOS asks for Bluetooth access again, and if you had the old app open at
-login, add the new one.
-
 **Remove:** quit the app and move it to the Trash. Your buds stay paired.
 
 ## Supported devices

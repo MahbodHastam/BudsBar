@@ -11,13 +11,9 @@ if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$sha256" =~ ^[0-9a-f]{64}$ ]]
 fi
 
 # GitHub Actions sets this, so the links stay right if the repository is renamed.
-repository="${GITHUB_REPOSITORY:-MahbodHastam/CMFBudsBar}"
+repository="${GITHUB_REPOSITORY:-MahbodHastam/BudsBar}"
 
 mkdir -p Casks
-# The app was called "CMF Buds Bar" up to 1.0.0. Homebrew uses the rename to move those installs
-# to the new cask, which has to exist by then, so both are written together.
-rm -f Casks/cmf-buds-bar.rb
-echo '{ "cmf-buds-bar": "buds-bar" }' > cask_renames.json
 cat > Casks/buds-bar.rb <<CASK
 # Written by scripts/update-cask.sh when a version is released.
 cask "buds-bar" do
